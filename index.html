@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Something for You 🤍</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Inter:wght@300;400&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --rose:      #f9c4d4;
+      --blush:     #fce4ec;
+      --mauve:     #d4a5c5;
+      --deep:      #6b3d5e;
+      --midnight:  #1a0e2e;
+      --ink:       #2d1b40;
+      --soft-text: #f5e6fb;
+      --muted:     rgba(245,230,251,0.55);
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--midnight);
+      font-family: 'Cormorant Garamond', serif;
+      color: var(--soft-text);
+      user-select: none;
+    }
+
+    /* ── Canvas & particle layer ── */
+    #canvas {
+      position: fixed; inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Screens ── */
+    .screen {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      z-index: 10;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.9s ease;
+      padding: 24px;
+      text-align: center;
+    }
+    .screen.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    /* ── Gradient background glow ── */
+    .bg-glow {
+      position: fixed; inset: 0; z-index: 1;
+      background:
+        radial-gradient(ellipse 80% 60% at 50% 20%, rgba(180, 80, 140, 0.18) 0%, transparent 70%),
+        radial-gradient(ellipse 60% 50% at 20% 80%, rgba(120, 50, 100, 0.12) 0%, transparent 60%),
+        radial-gradient(ellipse 70% 60% at 80% 70%, rgba(100, 40, 160, 0.10) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    /* ── Typography ── */
+    h1 { font-size: clamp(1.9rem, 5vw, 3rem); font-weight: 300; line-height: 1.35; letter-spacing: 0.02em; }
+    h2 { font-size: clamp(1.4rem, 4vw, 2.2rem); font-weight: 300; }
+    p  { font-size: clamp(1rem, 2.5vw, 1.3rem); font-weight: 300; line-height: 1.7; color: var(--muted); }
+
+    .italic { font-style: italic; }
+    .glow-text {
+      text-shadow: 0 0 30px rgba(249,196,212,0.6), 0 0 60px rgba(212,165,197,0.3);
+    }
+
+    /* ── Opening screen ── */
+    #opening .tagline {
+      font-size: clamp(1.1rem, 3vw, 1.6rem);
+      color: var(--muted);
+      margin-top: 18px;
+      font-style: italic;
+      animation: pulse-soft 3s ease-in-out infinite;
+    }
+
+    /* ── Loading screen ── */
+    #loading .load-label {
+      font-size: clamp(1rem, 2.5vw, 1.4rem);
+      color: var(--muted);
+      margin-bottom: 32px;
+      font-style: italic;
+      letter-spacing: 0.06em;
+    }
+    .progress-wrap {
+      width: min(380px, 80vw);
+      height: 3px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 28px;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--mauve), var(--rose));
+      border-radius: 999px;
+      box-shadow: 0 0 12px rgba(249,196,212,0.5);
+      transition: width 0.12s linear;
+    }
+    .progress-pct {
+      font-size: 0.85rem;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      font-family: 'Inter', sans-serif;
+      font-weight: 300;
+    }
+    .reveal-text {
+      margin-top: 36px;
+      font-size: clamp(1.2rem, 3vw, 1.8rem);
+      font-style: italic;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: all 0.9s ease;
+    }
+    .reveal-text.shown {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ── CTA Button ── */
+    .btn {
+      margin-top: 44px;
+      padding: 14px 40px;
+      border: 1px solid rgba(249,196,212,0.35);
+      border-radius: 999px;
+      background: rgba(249,196,212,0.07);
+      color: var(--rose);
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(1rem, 2.5vw, 1.2rem);
+      font-weight: 300;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: all 0.4s ease;
+      opacity: 0;
+      transform: translateY(14px);
+      backdrop-filter: blur(6px);
+    }
+    .btn.shown {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .btn:hover {
+      background: rgba(249,196,212,0.18);
+      border-color: rgba(249,196,212,0.7);
+      box-shadow: 0 0 24px rgba(249,196,212,0.25);
+      transform: translateY(-2px) scale(1.02);
+    }
+    .btn:active { transform: scale(0.97); }
+
+    /* ── Messages screen ── */
+    #messages .msg-counter {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.8rem;
+      font-weight: 300;
+      letter-spacing: 0.14em;
+      color: rgba(245,230,251,0.3);
+      margin-bottom: 32px;
+      text-transform: uppercase;
+    }
+    .message-card {
+      max-width: 540px;
+      padding: 36px 44px;
+      border: 1px solid rgba(249,196,212,0.12);
+      border-radius: 20px;
+      background: rgba(255,255,255,0.035);
+      backdrop-filter: blur(14px);
+      box-shadow: 0 8px 48px rgba(0,0,0,0.2);
+      font-size: clamp(1.2rem, 3vw, 1.7rem);
+      font-style: italic;
+      font-weight: 300;
+      line-height: 1.55;
+      color: var(--soft-text);
+      opacity: 0;
+      transform: translateY(24px) scale(0.97);
+      transition: all 0.7s cubic-bezier(.25,.8,.25,1);
+      position: absolute;
+    }
+    .message-card.enter {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    .message-card.exit {
+      opacity: 0;
+      transform: translateY(-24px) scale(0.96);
+    }
+    .msg-area {
+      position: relative;
+      width: min(580px, 90vw);
+      height: clamp(140px, 25vw, 200px);
+    }
+    .tap-hint {
+      font-size: 0.85rem;
+      font-family: 'Inter', sans-serif;
+      font-weight: 300;
+      color: rgba(245,230,251,0.28);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-top: 28px;
+      animation: pulse-soft 2.4s ease-in-out infinite;
+    }
+
+    /* ── Question screen ── */
+    #question .q-text {
+      font-size: clamp(1.4rem, 4vw, 2.1rem);
+      font-style: italic;
+      font-weight: 300;
+      margin-bottom: 48px;
+      line-height: 1.4;
+    }
+    .btn-row {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .btn-yes {
+      border-color: rgba(249,196,212,0.5);
+      color: var(--rose);
+    }
+    .btn-yes:hover {
+      background: rgba(249,196,212,0.2);
+      box-shadow: 0 0 32px rgba(249,196,212,0.3);
+    }
+    .btn-no {
+      border-color: rgba(255,255,255,0.12);
+      color: rgba(245,230,251,0.45);
+      font-size: clamp(0.85rem, 2vw, 1rem);
+    }
+    .btn-no:hover {
+      background: rgba(255,255,255,0.05);
+      border-color: rgba(255,255,255,0.2);
+    }
+    .playful-msg {
+      font-style: italic;
+      color: var(--rose);
+      font-size: clamp(1rem, 2.5vw, 1.4rem);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.6s ease;
+      margin-top: 30px;
+      min-height: 2.2em;
+    }
+    .playful-msg.shown {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ── Celebration screen ── */
+    #celebrate .cele-msg {
+      font-size: clamp(1.5rem, 4.5vw, 2.6rem);
+      font-style: italic;
+      font-weight: 300;
+      animation: float-gentle 3s ease-in-out infinite;
+    }
+    .confetti-hearts {
+      position: fixed; inset: 0; pointer-events: none; z-index: 20;
+    }
+
+    /* ── Animations ── */
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 0.55; }
+      50% { opacity: 1; }
+    }
+    @keyframes float-gentle {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+    @keyframes spin-slow {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+
+    /* star ring decoration */
+    .deco-ring {
+      position: absolute;
+      width: 320px; height: 320px;
+      border-radius: 50%;
+      border: 1px solid rgba(249,196,212,0.07);
+      pointer-events: none;
+    }
+    .deco-ring:nth-child(2) {
+      width: 480px; height: 480px;
+      border-color: rgba(212,165,197,0.04);
+      animation: spin-slow 60s linear infinite;
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+<div class="bg-glow"></div>
+
+<!-- ══════ OPENING SCREEN ══════ -->
+<div class="screen active" id="opening">
+  <div class="deco-ring"></div>
+  <div class="deco-ring"></div>
+  <h1 class="glow-text">Since we're far apart…<br/><span class="italic">I thought I'd send you something instead.</span></h1>
+  <p class="tagline">scroll or wait a moment…</p>
+</div>
+
+<!-- ══════ LOADING SCREEN ══════ -->
+<div class="screen" id="loading">
+  <p class="load-label">Loading my feelings…</p>
+  <div class="progress-wrap">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+  <div class="progress-pct" id="progressPct">0%</div>
+  <div class="reveal-text italic" id="revealText">Yeah… distance didn't really stop this.</div>
+  <button class="btn" id="tapBtn">Tap to see what I mean</button>
+</div>
+
+<!-- ══════ MESSAGES SCREEN ══════ -->
+<div class="screen" id="messages">
+  <div class="msg-counter" id="msgCounter">01 / 04</div>
+  <div class="msg-area" id="msgArea">
+    <div class="message-card" id="msgCard"></div>
+  </div>
+  <p class="tap-hint" id="tapHint">tap anywhere to continue</p>
+</div>
+
+<!-- ══════ QUESTION SCREEN ══════ -->
+<div class="screen" id="question">
+  <p class="q-text">So… what do you think about us?</p>
+  <div class="btn-row">
+    <button class="btn btn-yes shown" id="yesBtn">Yes, I feel it too 🤍</button>
+    <button class="btn btn-no shown" id="noBtn">No</button>
+  </div>
+  <div class="playful-msg" id="playfulMsg"></div>
+</div>
+
+<!-- ══════ CELEBRATION SCREEN ══════ -->
+<div class="screen" id="celebrate">
+  <canvas class="confetti-hearts" id="celebCanvas"></canvas>
+  <p class="cele-msg glow-text">That made me really happy. 🤍</p>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════
+   CANVAS PARTICLE SYSTEM — floating hearts & stars
+═══════════════════════════════════════════════ */
+
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+const HEARTS = ['♡', '♥', '❤'];
+const STARS  = ['✦', '✧', '⋆', '·', '★'];
+
+class Particle {
+  constructor() { this.reset(true); }
+
+  reset(initial = false) {
+    this.x = Math.random() * canvas.width;
+    this.y = initial
+      ? Math.random() * canvas.height
+      : canvas.height + 20;
+    this.type  = Math.random() < 0.4 ? 'heart' : 'star';
+    this.glyph = this.type === 'heart'
+      ? HEARTS[Math.floor(Math.random() * HEARTS.length)]
+      : STARS [Math.floor(Math.random() * STARS.length)];
+    this.size    = this.type === 'heart'
+      ? 8 + Math.random() * 18
+      : 6 + Math.random() * 14;
+    this.speed   = 0.2 + Math.random() * 0.5;
+    this.drift   = (Math.random() - 0.5) * 0.35;
+    this.alpha   = 0.06 + Math.random() * 0.25;
+    this.wobble  = Math.random() * Math.PI * 2;
+    this.wobbleS = 0.008 + Math.random() * 0.012;
+    this.targetA = this.alpha;
+    this.alpha   = initial ? this.alpha : 0;
+    this.fadeIn  = !initial;
+  }
+
+  update() {
+    this.wobble += this.wobbleS;
+    this.x += this.drift + Math.sin(this.wobble) * 0.3;
+    this.y -= this.speed;
+    if (this.fadeIn) {
+      this.alpha = Math.min(this.alpha + 0.004, this.targetA);
+      if (this.alpha >= this.targetA) this.fadeIn = false;
+    }
+    if (this.y < -30) this.reset();
+  }
+
+  draw() {
+    ctx.save();
+    ctx.globalAlpha = this.alpha;
+    ctx.font = `${this.size}px serif`;
+    ctx.fillStyle = this.type === 'heart'
+      ? `hsl(${330 + Math.random() * 30}, 80%, 80%)`
+      : `hsl(${270 + Math.random() * 60}, 60%, 85%)`;
+    ctx.fillText(this.glyph, this.x, this.y);
+    ctx.restore();
+  }
+}
+
+const particles = Array.from({ length: 55 }, () => new Particle());
+
+function animParticles() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  particles.forEach(p => { p.update(); p.draw(); });
+  requestAnimationFrame(animParticles);
+}
+animParticles();
+
+/* ═══════════════════════════════════════════════
+   SCREEN TRANSITIONS
+═══════════════════════════════════════════════ */
+function showScreen(fromId, toId, delay = 0) {
+  setTimeout(() => {
+    const from = document.getElementById(fromId);
+    const to   = document.getElementById(toId);
+    if (from) from.classList.remove('active');
+    if (to)   to.classList.add('active');
+  }, delay);
+}
+
+/* ═══════════════════════════════════════════════
+   OPENING → LOADING  (after 3.2 s or click)
+═══════════════════════════════════════════════ */
+let openingDone = false;
+function goLoading() {
+  if (openingDone) return;
+  openingDone = true;
+  showScreen('opening', 'loading');
+  startLoading();
+}
+setTimeout(goLoading, 3200);
+document.getElementById('opening').addEventListener('click', goLoading);
+
+/* ═══════════════════════════════════════════════
+   LOADING BAR
+═══════════════════════════════════════════════ */
+function startLoading() {
+  const bar   = document.getElementById('progressBar');
+  const pct   = document.getElementById('progressPct');
+  const rev   = document.getElementById('revealText');
+  const btn   = document.getElementById('tapBtn');
+  let current = 0;
+
+  // Simulate with variable speed — slow in middle
+  const speeds = [
+    { until: 30,  delay: 35 },
+    { until: 55,  delay: 90 },
+    { until: 75,  delay: 50 },
+    { until: 88,  delay: 120 },
+    { until: 100, delay: 40 },
+  ];
+
+  function tick() {
+    if (current >= 100) {
+      bar.style.width = '100%';
+      pct.textContent = '100%';
+      setTimeout(() => rev.classList.add('shown'), 600);
+      setTimeout(() => btn.classList.add('shown'),  1400);
+      return;
+    }
+    current++;
+    bar.style.width = current + '%';
+    pct.textContent = current + '%';
+    const s = speeds.find(s => current <= s.until);
+    setTimeout(tick, s ? s.delay : 40);
+  }
+  setTimeout(tick, 400);
+}
+
+document.getElementById('tapBtn').addEventListener('click', () => {
+  showScreen('loading', 'messages');
+  setTimeout(showMessage, 400);
+});
+
+/* ═══════════════════════════════════════════════
+   MESSAGES
+═══════════════════════════════════════════════ */
+const msgs = [
+  "Talking to you makes my day lighter.",
+  "You feel close even when you're far.",
+  "I smile more than I should because of you.",
+  "This wasn't planned… it just happened.",
+];
+let msgIndex = 0;
+let msgTransitioning = false;
+
+function showMessage() {
+  const card    = document.getElementById('msgCard');
+  const counter = document.getElementById('msgCounter');
+  const hint    = document.getElementById('tapHint');
+
+  card.textContent = msgs[msgIndex];
+  counter.textContent = `${String(msgIndex + 1).padStart(2,'0')} / ${String(msgs.length).padStart(2,'0')}`;
+
+  if (msgIndex === msgs.length - 1) {
+    hint.textContent = 'tap to continue…';
+  }
+
+  requestAnimationFrame(() => {
+    card.classList.remove('exit');
+    card.classList.add('enter');
+  });
+}
+
+document.getElementById('messages').addEventListener('click', () => {
+  if (msgTransitioning) return;
+  const card = document.getElementById('msgCard');
+
+  if (msgIndex < msgs.length - 1) {
+    msgTransitioning = true;
+    card.classList.remove('enter');
+    card.classList.add('exit');
+    setTimeout(() => {
+      msgIndex++;
+      card.classList.remove('exit');
+      showMessage();
+      msgTransitioning = false;
+    }, 450);
+  } else {
+    // Go to question
+    card.classList.remove('enter');
+    card.classList.add('exit');
+    setTimeout(() => {
+      showScreen('messages', 'question');
+    }, 500);
+  }
+});
+
+/* ═══════════════════════════════════════════════
+   QUESTION + NO RESPONSES
+═══════════════════════════════════════════════ */
+const noResponses = [
+  "Hmm… that didn't sound right, try again. 🤍",
+  "Let's be honest… you don't really mean that.",
+  "Come on… your heart knows the answer.",
+  "I'll wait. 🤍",
+  "Really? Take another look inside.",
+];
+let noCount = 0;
+
+document.getElementById('noBtn').addEventListener('click', () => {
+  const msg = document.getElementById('playfulMsg');
+  msg.classList.remove('shown');
+  msg.textContent = noResponses[noCount % noResponses.length];
+  noCount++;
+  void msg.offsetWidth; // force reflow
+  setTimeout(() => msg.classList.add('shown'), 50);
+});
+
+document.getElementById('yesBtn').addEventListener('click', () => {
+  showScreen('question', 'celebrate');
+  setTimeout(startCelebration, 300);
+});
+
+/* ═══════════════════════════════════════════════
+   CELEBRATION CANVAS — burst hearts
+═══════════════════════════════════════════════ */
+function startCelebration() {
+  const cc   = document.getElementById('celebCanvas');
+  const cctx = cc.getContext('2d');
+  cc.width   = window.innerWidth;
+  cc.height  = window.innerHeight;
+
+  const celebParticles = [];
+  const cx = cc.width / 2;
+  const cy = cc.height / 2;
+
+  for (let i = 0; i < 80; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 2 + Math.random() * 5;
+    celebParticles.push({
+      x: cx + (Math.random() - 0.5) * 60,
+      y: cy + (Math.random() - 0.5) * 60,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 2,
+      alpha: 1,
+      size: 14 + Math.random() * 22,
+      glyph: Math.random() < 0.6 ? '♡' : (Math.random() < 0.5 ? '✦' : '✧'),
+      hue: 300 + Math.floor(Math.random() * 60),
+    });
+  }
+
+  function animCeleb() {
+    cctx.clearRect(0, 0, cc.width, cc.height);
+    let alive = 0;
+    celebParticles.forEach(p => {
+      if (p.alpha <= 0) return;
+      alive++;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.08; // gentle gravity
+      p.vx *= 0.99;
+      p.alpha -= 0.009;
+      cctx.save();
+      cctx.globalAlpha = Math.max(0, p.alpha);
+      cctx.font = `${p.size}px serif`;
+      cctx.fillStyle = `hsl(${p.hue}, 80%, 78%)`;
+      cctx.fillText(p.glyph, p.x, p.y);
+      cctx.restore();
+    });
+    if (alive > 0) requestAnimationFrame(animCeleb);
+  }
+  animCeleb();
+
+  // Spawn continuous gentle hearts for ambiance
+  function spawnAmbient() {
+    celebParticles.push({
+      x: Math.random() * cc.width,
+      y: cc.height + 20,
+      vx: (Math.random() - 0.5) * 0.6,
+      vy: -(0.8 + Math.random() * 1.2),
+      alpha: 0.5 + Math.random() * 0.4,
+      size: 10 + Math.random() * 18,
+      glyph: Math.random() < 0.7 ? '♡' : '✦',
+      hue: 300 + Math.floor(Math.random() * 60),
+    });
+  }
+  const ambientInterval = setInterval(spawnAmbient, 280);
+  setTimeout(() => clearInterval(ambientInterval), 12000);
+}
+</script>
+</body>
+</html>
